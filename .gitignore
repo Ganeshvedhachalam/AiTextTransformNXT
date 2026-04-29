@@ -10,6 +10,11 @@
 !.yarn/releases
 !.yarn/versions
 
+# .gitignore
+.claude/
+
+
+
 # testing
 /coverage
 
