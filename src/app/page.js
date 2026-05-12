@@ -1,5 +1,54 @@
 "use client";
 import { useState } from "react";
+import axios from "axios";
+import ReactMarkdown from "react-markdown";
+
+/** Heuristic: treat as Markdown only when common markers are present (API does not send an explicit type). */
+function outputLooksLikeMarkdown(text) {
+  if (!text || typeof text !== "string") return false;
+  const t = text.trim();
+  if (!t) return false;
+
+  if (/\*\*[^*\n]+\*\*/.test(t) || /__[^_\n]+__/.test(t)) return true;
+  if (/^#{1,6}\s/m.test(t)) return true;
+  if (/\[[^\]]+\]\([^)]+\)/.test(t)) return true;
+  if (/```[\s\S]*```/.test(t)) return true;
+  if (/^\s*[-*+]\s+\S/m.test(t)) return true;
+  if (/^\s*\d+\.\s+\S/m.test(t)) return true;
+  if (/(\*|_)[^\s*_][^*\n]*?\1/.test(t)) return true;
+
+  return false;
+}
+
+const markdownComponents = {
+  p: ({ children }) => (
+    <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>
+  ),
+  strong: ({ children }) => (
+    <strong className="font-semibold text-zinc-50">{children}</strong>
+  ),
+  em: ({ children }) => (
+    <em className="italic text-zinc-200">{children}</em>
+  ),
+  ul: ({ children }) => (
+    <ul className="my-2 list-disc space-y-1 pl-5">{children}</ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="my-2 list-decimal space-y-1 pl-5">{children}</ol>
+  ),
+  li: ({ children }) => (
+    <li className="leading-relaxed">{children}</li>
+  ),
+  h1: ({ children }) => (
+    <h1 className="mb-2 text-lg font-semibold">{children}</h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mb-2 text-base font-semibold">{children}</h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mb-1 text-sm font-semibold">{children}</h3>
+  ),
+};
 
 export default function Home() {
   const [mode, setMode] = useState("summarize");
@@ -27,33 +76,44 @@ export default function Home() {
 
   const handleCopy = async () => {
     if (!output) return;
-    await navigator.clipboard.write(output);
+    await navigator.clipboard.writeText(output);
   };
 
   const handleTransform = async () => {
     setLoading(true);
     setOutput("");
-    const resolvedmessage = await new Promise((resolve) =>
-      setTimeout(() => {
-        resolve("resolved the promise");
-        console.log("resolved log message");
-      }, 2000),
-    );
-    console.log("log mess", resolvedmessage);
 
-    if (mode == "summarize") {
-      setOutput("summarized text");
-    } else if (mode == "rewrite") {
-      setOutput(tone + "rewriting");
-    } else {
-      if (target == "tamil") {
-        setOutput("tamil out put ra");
-      } else {
-        setOutput("english output buddy");
+    //api call to transform
+
+    try {
+      const apiResponse = await axios.post("/api/transform", {
+        input: inpText,
+        mode: mode,
+        tone: tone,
+        target: target
+      })
+
+      if (apiResponse.status !== 200) {
+        throw new Error("Failed to transform text","api request failed");
+
       }
+
+      const data = apiResponse.data
+
+      setOutput(data.output)
+
+
+    } catch (error) {
+      setLoading(false)
+      console.error("Error transforming text:", error.message)
+      throw new Error("Failed to transform text, api request failed");
+
+
+    } finally {
+      setLoading(false)
     }
-    setLoading(false);
-  };
+
+    }
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-50">
@@ -176,10 +236,26 @@ export default function Home() {
             {/* Right: Output */}
             <div className="space-y-3">
               <label className="text-sm text-zinc-300">Output</label>
-              <div className="h-64 overflow-auto whitespace-pre-wrap rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4 text-sm text-zinc-100">
-                <span className="text-zinc-500">
-                  {output ? output : "Your transformed text will appear here"}
-                </span>
+              <div
+                className={
+                  output && outputLooksLikeMarkdown(output)
+                    ? "h-64 overflow-auto rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4 text-sm text-zinc-100 [&_a]:text-emerald-400 [&_a]:underline [&_code]:rounded [&_code]:bg-zinc-800 [&_code]:px-1 [&_code]:py-0.5 [&_code]:text-xs [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+                    : "h-64 overflow-auto whitespace-pre-wrap rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4 text-sm leading-relaxed text-zinc-100"
+                }
+              >
+                {output ? (
+                  outputLooksLikeMarkdown(output) ? (
+                    <ReactMarkdown components={markdownComponents}>
+                      {output}
+                    </ReactMarkdown>
+                  ) : (
+                    output
+                  )
+                ) : (
+                  <span className="text-zinc-500">
+                    Your transformed text will appear here
+                  </span>
+                )}
               </div>
               <button
                 onClick={handleCopy}
