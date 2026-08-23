@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
 
@@ -57,6 +57,7 @@ export default function Home() {
   const [inpText, setInpText] = useState("");
   const [loading, setLoading] = useState(false);
   const [output, setOutput] = useState("");
+  const transformInFlight = useRef(false);
 
   const Modes = [
     { key: "summarize", label: "Summarize" },
@@ -80,6 +81,8 @@ export default function Home() {
   };
 
   const handleTransform = async () => {
+    if (transformInFlight.current) return;
+    transformInFlight.current = true;
     setLoading(true);
     setOutput("");
 
@@ -94,8 +97,8 @@ export default function Home() {
       })
 
       if (apiResponse.status !== 200) {
-        throw new Error("Failed to transform text","api request failed");
-
+        setOutput("Request failed. Please try again.");
+        return;
       }
 
       const data = apiResponse.data
@@ -104,17 +107,23 @@ export default function Home() {
 
 
     } catch (error) {
-      setLoading(false)
-      console.error("Error transforming text:", error.message)
-      throw new Error("Failed to transform text, api request failed");
-
-
+      const apiData = error?.response?.data;
+      const detail =
+        typeof apiData?.details === "object" && apiData?.details?.message
+          ? apiData.details.message
+          : apiData?.details;
+      const msg =
+        apiData?.error ||
+        detail ||
+        error?.message ||
+        "Something went wrong.";
+      setOutput(`Error: ${msg}`);
+      console.error("Error transforming text:", error);
     } finally {
-      setLoading(false)
+      transformInFlight.current = false;
+      setLoading(false);
     }
-
-    }
-
+  };
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-50">
       <div className="mx-auto max-w-4xl px-4 py-10">
@@ -226,10 +235,12 @@ export default function Home() {
               )}
               {/* Transform button */}
               <button
+                type="button"
+                disabled={loading}
                 onClick={handleTransform}
-                className="w-full rounded-2xl bg-emerald-400 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300"
+                className="w-full rounded-2xl bg-emerald-400 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Thinking" : "Transform"}
+                {loading ? "Thinking…" : "Transform"}
               </button>
             </div>
 
