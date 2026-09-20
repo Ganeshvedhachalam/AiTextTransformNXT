@@ -133,7 +133,7 @@ export default function Home() {
             AI Text Transformers
           </h1>
           <p className="mt-2 text-zinc-300">
-            Summarize, rewrite, and translate
+            Summarize, Rewrite and Translate
           </p>
         </header>
 
