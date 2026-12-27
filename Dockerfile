@@ -1,3 +1,4 @@
+# Stage 1: install packages and build the app
 FROM node:24-slim AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
